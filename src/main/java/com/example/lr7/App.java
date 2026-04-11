@@ -9,9 +9,57 @@ import com.example.lr7.repository.BookRepository;
 import com.example.lr7.repository.EditionRepository;
 import com.example.lr7.repository.MagazineRepository;
 import com.example.lr7.repository.PublisherRepository;
+import com.example.lr7.ui.JpaLibraryFrame;
+
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import java.awt.GraphicsEnvironment;
+import java.util.Arrays;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class App {
+    private static final Logger LOGGER = Logger.getLogger(App.class.getName());
+
     public static void main(String[] args) {
+        if (GraphicsEnvironment.isHeadless() || Arrays.asList(args).contains("--console")) {
+            runConsoleDemo();
+            return;
+        }
+
+        launchGui();
+    }
+
+    private static void launchGui() {
+        final JpaManager jpaManager;
+        try {
+            jpaManager = new JpaManager();
+        } catch (Exception exception) {
+            showStartupError(exception);
+            return;
+        }
+
+        setLookAndFeel();
+
+        SwingUtilities.invokeLater(() -> {
+            try {
+                JpaLibraryFrame frame = new JpaLibraryFrame(
+                        new BookRepository(jpaManager.getEntityManagerFactory()),
+                        new MagazineRepository(jpaManager.getEntityManagerFactory()),
+                        new EditionRepository(jpaManager.getEntityManagerFactory()),
+                        new PublisherRepository(jpaManager.getEntityManagerFactory()),
+                        jpaManager::close
+                );
+                frame.setVisible(true);
+            } catch (Exception exception) {
+                jpaManager.close();
+                showStartupError(exception);
+            }
+        });
+    }
+
+    private static void runConsoleDemo() {
         try (JpaManager jpaManager = new JpaManager()) {
             PublisherRepository publisherRepository = new PublisherRepository(jpaManager.getEntityManagerFactory());
             EditionRepository editionRepository = new EditionRepository(jpaManager.getEntityManagerFactory());
@@ -26,7 +74,7 @@ public class App {
             runRelationDemo(publisherRepository);
             runCascadeDeleteDemo(publisherRepository, editionRepository, classicPublisher.getId());
         } catch (Exception exception) {
-            exception.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Failed to run console demo.", exception);
         }
     }
 
@@ -123,6 +171,24 @@ public class App {
         System.out.println("Deleted publisher with id=" + publisherId);
         System.out.println("Editions linked to deleted publisher: " + editionRepository.findByPublisherName("Penguin Classics").size());
         System.out.println("Remaining editions in database: " + editionRepository.findAll().size());
+    }
+
+    private static void setLookAndFeel() {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception exception) {
+            LOGGER.log(Level.WARNING, "Failed to apply system look and feel.", exception);
+        }
+    }
+
+    private static void showStartupError(Exception exception) {
+        LOGGER.log(Level.SEVERE, "Failed to start application.", exception);
+        JOptionPane.showMessageDialog(
+                null,
+                "Не удалось запустить приложение: " + exception.getMessage(),
+                "Ошибка запуска",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
 
     private static void printHeader(String title) {

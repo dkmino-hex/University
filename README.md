@@ -17,7 +17,21 @@ This project contains a JPA/Hibernate version of laboratory work 7.
 
 ```bash
 ./mvnw test
-./mvnw exec:java
+./mvnw compile exec:java
+```
+
+By default `exec:java` launches the Swing application.
+If you need the console demonstration instead, run:
+
+```bash
+./mvnw compile exec:java -Dexec.args="--console"
+```
+
+If you run `clean`, add `compile` before `exec:java`, otherwise Maven removes `target/classes`
+and the application class will not be found:
+
+```bash
+./mvnw clean compile exec:java
 ```
 
 ## JDBC vs JPA

@@ -5,6 +5,8 @@ import com.example.lr7.model.Publisher;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 
+import java.util.Locale;
+
 public abstract class EditionEntityRepository<T extends Edition> extends JpaRepository<T> {
     protected EditionEntityRepository(EntityManagerFactory entityManagerFactory, Class<T> entityClass) {
         super(entityManagerFactory, entityClass);
@@ -38,6 +40,27 @@ public abstract class EditionEntityRepository<T extends Edition> extends JpaRepo
     private void attachPublisher(EntityManager entityManager, T entity) {
         Publisher publisher = entity.getPublisher();
         if (publisher.getId() == null) {
+            Publisher existingPublisher = entityManager.createQuery(
+                            """
+                            select p
+                            from Publisher p
+                            where lower(p.name) = :name
+                            """,
+                            Publisher.class
+                    )
+                    .setParameter("name", publisher.getName().toLowerCase(Locale.ROOT))
+                    .getResultStream()
+                    .findFirst()
+                    .orElse(null);
+
+            if (existingPublisher != null) {
+                if (!publisher.getCountry().equals(existingPublisher.getCountry())) {
+                    existingPublisher.setCountry(publisher.getCountry());
+                }
+                entity.setPublisher(existingPublisher);
+                return;
+            }
+
             entityManager.persist(publisher);
             return;
         }
